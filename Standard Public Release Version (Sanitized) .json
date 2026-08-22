@@ -1,0 +1,92 @@
+{
+    "name": "Scenario_Competitor_Intelligence_Agent",
+    "flow": [
+        {
+            "id": 2,
+            "module": "http:MakeRequest",
+            "version": 4,
+            "parameters": {
+                "authenticationType": "noAuth",
+                "tlsType": ""
+            },
+            "mapper": {
+                "url": "https://api.rss2json.com/v1/api.json",
+                "method": "get",
+                "queryParameters": [
+                    {
+                        "name": "rss_url",
+                        "value": "https://www.windpowerengineering.com/feed/"
+                    }
+                ],
+                "parseResponse": true,
+                "stopOnHttpError": true,
+                "allowRedirects": true,
+                "shareCookies": false,
+                "requestCompressedContent": true
+            }
+        },
+        {
+            "id": 5,
+            "module": "gemini-ai:createACompletionGeminiPro",
+            "version": 1,
+            "parameters": {
+                "__IMTCONN__": "<YOUR_GEMINI_CONNECTION_ID>"
+            },
+            "mapper": {
+                "model": "gemini-3.6-flash",
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {
+                                "type": "text",
+                                "text": "You are a B2B Competitive Intelligence Analyst in the onshore wind energy sector. \r\nExtract technical parameters from the provided text input. \r\nIf specific parameters like turbine model or rotor size are missing, extract macro context (e.g., store market capacity in \"rated_power_mw\" or country name in \"company_name\").\r\n\r\nReturn strictly valid JSON using this format:\r\n{\r\n  \"company_name\": \"string or null\",\r\n  \"model_name\": \"string or null\",\r\n  \"rated_power_mw\": \"number or null\",\r\n  \"rotor_diameter_m\": \"number or null\",\r\n  \"wind_class\": \"string or null\"\r\n}\r\n\r\nDo not include markdown tags like ```json or backticks. Return ONLY the raw JSON string.\n\nInput Text: {{2.data.items[].description}}\n\r\n"
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        {
+            "id": 6,
+            "module": "json:ParseJSON",
+            "version": 1,
+            "parameters": {},
+            "mapper": {
+                "json": "{{5.result}}"
+            }
+        },
+        {
+            "id": 7,
+            "module": "google-sheets:addRow",
+            "version": 2,
+            "parameters": {
+                "__IMTCONN__": "<YOUR_GOOGLE_CONNECTION_ID>"
+            },
+            "mapper": {
+                "mode": "fromAll",
+                "insertUnformatted": false,
+                "valueInputOption": "USER_ENTERED",
+                "insertDataOption": "INSERT_ROWS",
+                "spreadsheetId": "<YOUR_SPREADSHEET_ID>",
+                "sheetId": "Competitor_RawData",
+                "includesHeaders": true,
+                "useColumnHeaders": false,
+                "values": {
+                    "0": "{{6.company_name}}",
+                    "1": "{{6.model_name}}",
+                    "2": "{{6.rated_power_mw}}",
+                    "3": "{{6.rotor_diameter_m}}"
+                }
+            }
+        }
+    ],
+    "metadata": {
+        "version": 1,
+        "scenario": {
+            "roundtrips": 1,
+            "maxErrors": 3,
+            "autoCommit": true
+        }
+    }
+}
